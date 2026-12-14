@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'none'; img-src data:; font-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
+
 <meta name="color-scheme" content="dark light">
 <meta name="theme-color" content="#111b17">
 <meta name="referrer" content="no-referrer">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Mercado">
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20aria-hidden%3D%22true%22%20width%3D%2242%22%20height%3D%2242%22%20viewBox%3D%220%200%2048%2048%22%20fill%3D%22none%22%3E%3Cpath%20d%3D%22M23%2015C15%2016%209%2011%208%203c8%200%2014%204%2015%2012Z%22%20fill%3D%22var%28--leaf%2C%23b6db78%29%22%2F%3E%3Cpath%20d%3D%22M26%2014c6%200%2012-5%2013-13-9%200-13%204-13%2013Z%22%20fill%3D%22var%28--leaf%2C%23b6db78%29%22%2F%3E%3Cpath%20d%3D%22M24%2018C11%2013%203%2021%205%2031c1%2010%2011%2016%2019%2012%208%204%2018-2%2019-12C45%2021%2037%2013%2024%2018Z%22%20fill%3D%22var%28--leaf%2C%23b6db78%29%22%2F%3E%3Cpath%20d%3D%22m15%2029%206%206%2012-12%22%20stroke%3D%22var%28--bg%2C%23122019%29%22%20stroke-width%3D%223.7%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%2F%3E%3C%2Fsvg%3E%0A">
-<title>Mercado · Ejemplo</title>
+<title>Mercado · Mi lista</title>
 <style>/*Copyright 2014 The DM Sans Project Authors (https://github.com/googlefonts/dm-fonts)
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
@@ -944,7 +944,7 @@ SOFTWARE.
 <div id="toast" role="status" hidden></div>
 <input type="file" hidden accept="application/json,.json" id="backupFile" aria-label="Abrir copia de seguridad">
 <script>'use strict';
-const DEMO=true;
+const DEMO=false;
 const cats={
  frutas:['Frutas y verduras','#94bf76','#508342'], carnes:['Carnes','#ed8d73','#c25f45'],lacteos:['Lácteos','#86bbd5','#4c8fa9'],
  despensa:['Despensa','#ebc473','#c78b33'],aseo:['Aseo','#b4a0da','#8b71ac'],otros:['Otros','#9baea8','#82928b']
@@ -1180,18 +1180,106 @@ function changeTheme(t){
  if(!DEMO)storagePut('mercado_theme',t);
 }
 
-function ejemploSemilla(){
- const ex=(id,name,qty,unitPrice,unit,done=false,note='')=>({name,qty,unitPrice,unit,cat:infer(name),done,note,id});
- const items=[ex(1,'Aguacate hass',2,3200,'un',false,'Uno maduro y otro verde'),ex(2,'Leche deslactosada',2,4800,'L'),ex(3,'Huevos AA',1,12800,'doc'),ex(4,'Pechuga de pollo',1.5,18500,'kg'),ex(5,'Tomate chonto',1,4100,'kg'),ex(6,'Pan integral',1,7600,'paq'),ex(7,'Detergente',1,14900,'un'),ex(8,'Arroz',2,4600,'kg',true),ex(9,'Café molido',1,21500,'paq',true),ex(10,'Banano',1,3800,'kg',true),ex(11,'Queso campesino',1,10800,'lb',true)];
- data={items,budget:170000};base=data;
- historyList=[7,14,24].map((n,k)=>({date:new Date(Date.now()-n*864e5).toISOString(),label:['Mercado de la semana','Compras para la casa','Compra rápida'][k],budget:160000-k*35000,items:items.filter((x,i)=>(i+k)%(k+3)!==0).map(i=>({...i,done:true}))}));
+const originalConfig={"apiKey": "AIzaSyB7ylqvlgCK1Fx4t87IARw9qYBpB6q4b50", "authDomain": "mercado-1670d.firebaseapp.com", "databaseURL": "https://mercado-1670d-default-rtdb.firebaseio.com", "projectId": "mercado-1670d", "storageBucket": "mercado-1670d.firebasestorage.app", "messagingSenderId": "950600379140", "appId": "1:950600379140:web:1926ec8c0ac72b50fafe51", "measurementId": "G-LZSW2X23VS"};
+const firebaseFiles=["https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js", "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js"];
+let booting=false,off=[],runTx,node;
+function cloudStatus(){
+ if(readProblem)return ['TriangleAlert','Revisar datos','warn'];
+ if(conflict)return ['TriangleAlert','Hay diferencias','warn'];
+ if(cloudError)return ['CloudOff','Revisar conexión','warn'];
+ if(diskError)return ['TriangleAlert','Sin copia local','warn'];
+ if(!connected||!received)return ['CloudOff',changed()?'Cambios pendientes':booting?'Conectando…':'Solo en este dispositivo',''];
+ if(busy||changed())return ['CloudUpload','Guardando…',''];
+ return ['CloudCheck','Sincronizado','synced'];
 }
-const cloudStatus=()=>['Info','Vista de ejemplo','demo'];
-function setup(){ejemploSemilla();changeTheme('dark');draw()}
-function scheduleSync(){}
-function startCloud(){}
-function reconcile(){}
-function shareVia(){toast('El envío está desactivado en el ejemplo.')}
+function networkTrouble(e){
+ const permission=/permission|denied|unauthorized/i.test(String(e?.code||e?.message||''));
+ cloudError=permission?'Firebase denegó el acceso a la lista. Revisa los permisos del proyecto.':'No hay conexión con Firebase. Puedes seguir con la copia del navegador.';
+ drawStatus();
+}
+function scheduleSync(){
+ clearTimeout(writeTimer);if(!readProblem&&!conflict&&connected&&received&&!busy&&changed()&&!cloudError)writeTimer=setTimeout(sendChanges,270);
+}
+function adoptCloud(incoming,present){
+ if(busy||readProblem)return;
+ if(!received&&firstVisit&&!present&&base.items.length+base.budget>0){
+  base=newList();
+  conflict={remote:incoming,names:['Tu copia local no está en la nube']};
+  received=true;firstVisit=false;drawStatus();return
+ }
+ if((!received&&firstVisit&&present||!incoming.items.length)&&!same(incoming,base)&&base.items.length){
+  if(!safeBefore(base,'Copia local anterior')){conflict={remote:incoming,names:['Copia local anterior']};received=true;firstVisit=false;drawStatus();return}
+ }
+ received=true;firstVisit=false;
+ const {value,conflicts}=mergeLists(base,data,incoming);
+ if(conflicts.length){
+  conflict={remote:incoming,names:conflicts};drawStatus();return;
+ }
+ if(conflict){conflict.remote=incoming;drawStatus();return}
+ base=incoming;data=value;persist();scheduleSync();draw();
+}
+function reconcile(preferMine){
+ if(!conflict)return;
+ const remote=conflict.remote;
+ const backup=preferMine?remote:data;
+ if(!safeBefore(backup,preferMine?'Copia de la nube':'Copia de este dispositivo'))return errorMsg('No pudimos guardar una copia antes de continuar.');
+ const merged=mergeLists(base,data,remote,true);
+ base=remote;data=preferMine?merged.value:remote;conflict=null;cloudError='';
+ persist();closeSheet();draw();scheduleSync();
+ toast(preferMine?'Se conservaron tus cambios':'Usando la lista de la nube');
+}
+async function sendChanges(){
+ if(busy||!received||!connected||!changed()||readProblem||conflict||cloudError)return;
+ const from=base,intended=data;busy=true;drawStatus();
+ let collided=null;
+ try{
+  const result=await runTx(node,raw=>{
+   const remote=cleanDoc(raw??newList());
+   const merged=mergeLists(from,intended,remote);
+   if(merged.conflicts.length){collided={remote,names:merged.conflicts};return}
+   return {...(raw||{}),items:merged.value.items,budget:merged.value.budget};
+  },{applyLocally:false});
+  if(!result.committed){
+   if(collided)conflict=collided;
+   else throw Error('Sin confirmación');
+  }else{
+   const saved=cleanDoc(result.snapshot.val()??newList());
+   const extra=mergeLists(intended,data,saved);
+   if(extra.conflicts.length){conflict={remote:saved,names:extra.conflicts}}
+   else{base=saved;data=extra.value;persist()}
+  }
+ }catch(e){networkTrouble(e)}
+ finally{
+  busy=false;draw();scheduleSync();
+ }
+}
+async function startCloud(){
+ if(booting||busy||readProblem)return;
+ for(const unsubscribe of off)unsubscribe();
+ off=[];booting=true;connected=false;received=false;cloudError='';drawStatus();
+ try{
+  const [{initializeApp,getApps},api]=await Promise.all(firebaseFiles.map(u=>import(u)));
+  const app=getApps().find(x=>x.name==='lista-mercado')||initializeApp(originalConfig,'lista-mercado');
+  const db=api.getDatabase(app);
+  runTx=api.runTransaction;node=api.ref(db,'mercado');
+  off.push(api.onValue(api.ref(db,'.info/connected'),snap=>{
+   connected=snap.val()===true;drawStatus();if(connected)scheduleSync()
+  }));
+  off.push(api.onValue(node,snap=>{
+   try{adoptCloud(cleanDoc(snap.val()??newList()),snap.exists())}
+   catch{cloudError='La lista de la nube tiene un formato inesperado. No se enviarán cambios.';drawStatus()}
+  },networkTrouble));
+ }catch(e){networkTrouble(e)}
+ finally{booting=false;drawStatus()}
+}
+function shareVia(text){window.open('https://wa.me/?text='+encodeURIComponent(text),'_blank','noopener,noreferrer')}
+function setup(){
+ restoreLocal();changeTheme(storageGet('mercado_theme','dark'));
+ window.addEventListener('online',()=>{if(!busy&&(cloudError||!node))startCloud()});
+ window.addEventListener('offline',()=>{connected=false;drawStatus()});
+ window.addEventListener('beforeunload',e=>{if(diskError&&(changed()||busy)){e.preventDefault();e.returnValue=''}});
+ draw();startCloud();
+}
 
 let budgetMode=!DEMO&&storageGet('mercado_cuenta')==='cart'?'cart':'list';
 let soundOn=!DEMO&&storageGet('mercado_sonido')==='1';
